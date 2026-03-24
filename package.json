@@ -1,0 +1,32 @@
+{
+  "name": "cyberannotate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloud-based social annotation platform for higher education",
+  "workspaces": [
+    "packages/frontend",
+    "packages/backend"
+  ],
+  "scripts": {
+    "dev:frontend": "npm run dev -w packages/frontend",
+    "dev:backend": "npm run start:dev -w packages/backend",
+    "build:frontend": "npm run build -w packages/frontend",
+    "build:backend": "npm run build -w packages/backend",
+    "lint": "eslint 'packages/*/src/**/*.{ts,tsx}'",
+    "lint:fix": "eslint 'packages/*/src/**/*.{ts,tsx}' --fix",
+    "format": "prettier --write 'packages/*/src/**/*.{ts,tsx,json,css}'",
+    "format:check": "prettier --check 'packages/*/src/**/*.{ts,tsx,json,css}'",
+    "typecheck:frontend": "npm run typecheck -w packages/frontend",
+    "typecheck:backend": "npm run typecheck -w packages/backend",
+    "test:frontend": "npm run test -w packages/frontend",
+    "test:backend": "npm run test -w packages/backend",
+    "db:generate": "npm run prisma:generate -w packages/backend",
+    "db:migrate": "npm run prisma:migrate -w packages/backend",
+    "db:push": "npm run prisma:push -w packages/backend",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

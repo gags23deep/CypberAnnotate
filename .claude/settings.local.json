@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(npx prisma:*)",
+      "Bash(npx jest:*)",
+      "Bash(find C:Usersgags2DesktopCyberAnnotate -type f \\\\\\(-name *PRD* -o -name *prd* -o -name *requirements* \\\\\\))",
+      "Bash(find /c/Users/gags2/Desktop/CyberAnnotate/packages/backend/src/lti -type f -name *.ts)",
+      "Bash(find /c/Users/gags2/Desktop/CyberAnnotate -name schema.prisma -o -name *.prisma)",
+      "Bash(find /c/Users/gags2/Desktop/CyberAnnotate -name PRD* -o -name prd* -o -name *requirements*)",
+      "Bash(find /c/Users/gags2/Desktop/CyberAnnotate/packages/backend/src -name *.controller.ts)",
+      "Bash(xargs grep:*)",
+      "Bash(npx vitest:*)",
+      "Bash(docker compose:*)",
+      "Bash(npx nest:*)",
+      "Bash(curl -s http://localhost:3000/api/v1/admin/health)",
+      "Bash(node dist/main.js)",
+      "Bash(powershell -Command \"Invoke-RestMethod -Uri ''http://localhost:3000/api/v1/admin/health'' -Method Get | ConvertTo-Json\")",
+      "Bash(node -e \"const ltijs = require\\(''ltijs''\\); console.log\\(''keys:'', Object.keys\\(ltijs\\)\\); console.log\\(''type:'', typeof ltijs\\); console.log\\(''Provider:'', typeof ltijs.Provider\\); console.log\\(''default:'', typeof ltijs.default\\);\")",
+      "Bash(powershell -Command \"\\(Invoke-WebRequest -Uri ''http://localhost:3000/api/v1/admin/health'' -UseBasicParsing\\).Content\")",
+      "Bash(powershell -Command \"\\(Invoke-WebRequest -Uri ''http://localhost:3000/api/docs'' -UseBasicParsing\\).StatusCode\")",
+      "Bash(powershell -Command \"\\(Invoke-WebRequest -Uri ''http://localhost:5173/api/v1/admin/health'' -UseBasicParsing\\).Content\")",
+      "Bash(powershell -Command \"\\(Invoke-WebRequest -Uri ''http://localhost:5173'' -UseBasicParsing\\).StatusCode\")",
+      "Bash(gh auth:*)",
+      "Bash(where gh:*)",
+      "Bash(powershell -Command \"Get-Command gh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source\")",
+      "Bash(powershell -Command \"winget install --id GitHub.cli --accept-source-agreements --accept-package-agreements\")",
+      "Bash(export PATH=\"/c/Program Files/GitHub CLI:$PATH\")",
+      "Bash(gh repo:*)",
+      "Bash(git init:*)",
+      "Bash(git remote:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}

@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Section 12 — Data Model (PRD)
+// All tables, relationships, and indexes from the PRD Section 12.1
+// ============================================================================
+
+/// Institutions
+model Institution {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String   @db.VarChar(255) // "University of Washington"
+  canvasUrl       String   @map("canvas_url") @db.VarChar(255) // Canvas instance URL
+  ltiClientId     String   @map("lti_client_id") @db.VarChar(255)
+  ltiDeploymentId String   @map("lti_deployment_id") @db.VarChar(255)
+  settings        Json     @default("{}") // institution-wide settings
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  users   User[]
+  courses Course[]
+
+  @@map("institutions")
+}
+
+/// Users (synced from Canvas via LTI/NRPS)
+model User {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  canvasUserId  String   @unique @map("canvas_user_id") @db.VarChar(255)
+  email         String?  @db.VarChar(255)
+  displayName   String   @map("display_name") @db.VarChar(255)
+  avatarUrl     String?  @map("avatar_url") @db.Text
+  institutionId String?  @map("institution_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  institution Institution? @relation(fields: [institutionId], references: [id])
+
+  enrollments        Enrollment[]
+  createdDocuments   Document[]
+  annotations        Annotation[]         @relation("AnnotationAuthor")
+  resolvedAnnotations Annotation[]        @relation("AnnotationResolver")
+  mentions           AnnotationMention[]
+  gradesReceived     Grade[]              @relation("GradeStudent")
+  gradesGiven        Grade[]              @relation("GradeGrader")
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+
+  @@map("users")
+}
+
+/// Courses (synced from Canvas)
+model Course {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  canvasCourseId String   @map("canvas_course_id") @db.VarChar(255)
+  institutionId  String?  @map("institution_id") @db.Uuid
+  title          String   @db.VarChar(500)
+  campus         String?  @db.VarChar(50) // 'seattle', 'bothell', 'tacoma'
+  department     String?  @db.VarChar(255)
+  term           String?  @db.VarChar(50)
+  settings       Json     @default("{}") // course-level settings (AI on/off, etc.)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  institution Institution? @relation(fields: [institutionId], references: [id])
+
+  enrollments Enrollment[]
+  documents   Document[]
+  assignments Assignment[]
+
+  @@map("courses")
+}
+
+/// Course Enrollments (synced from Canvas NRPS)
+model Enrollment {
+  id                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String  @map("user_id") @db.Uuid
+  courseId            String  @map("course_id") @db.Uuid
+  role               String  @db.VarChar(50) // 'instructor', 'ta', 'student', 'observer'
+  canvasEnrollmentId String? @map("canvas_enrollment_id") @db.VarChar(255)
+  active             Boolean @default(true)
+
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+  @@index([userId], map: "idx_enrollments_user")
+  @@index([courseId], map: "idx_enrollments_course")
+  @@map("enrollments")
+}
+
+/// Documents (content to annotate)
+model Document {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId         String   @map("course_id") @db.Uuid
+  createdBy       String   @map("created_by") @db.Uuid
+  title           String   @db.VarChar(500)
+  docType         String   @map("doc_type") @db.VarChar(50) // 'pdf', 'html', 'url', 'text', 'audio', 'video'
+  sourceUrl       String?  @map("source_url") @db.Text // original URL or S3 path
+  s3Key           String?  @map("s3_key") @db.Text // stored file path in S3
+  fileSizeBytes   BigInt?  @map("file_size_bytes")
+  pageCount       Int?     @map("page_count")
+  durationSeconds Int?     @map("duration_seconds") // for audio/video
+  metadata        Json     @default("{}") @db.JsonB
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  course  Course @relation(fields: [courseId], references: [id])
+  creator User   @relation(fields: [createdBy], references: [id])
+
+  annotations Annotation[]
+  assignments Assignment[]
+
+  @@map("documents")
+}
+
+/// Assignments (LTI-linked)
+model Assignment {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId               String   @map("course_id") @db.Uuid
+  documentId             String   @map("document_id") @db.Uuid
+  canvasAssignmentId     String?  @map("canvas_assignment_id") @db.VarChar(255) // for AGS grade sync
+  canvasResourceLinkId   String?  @map("canvas_resource_link_id") @db.VarChar(255) // from LTI launch
+  title                 String   @db.VarChar(500)
+  instructions          String?  @db.Text
+  dueDate               DateTime? @map("due_date") @db.Timestamptz
+  pointsPossible        Decimal? @map("points_possible") @db.Decimal(10, 2)
+  gradingType           String   @default("manual") @map("grading_type") @db.VarChar(50) // 'manual', 'ai_assisted', 'auto'
+  aiScoringEnabled      Boolean  @default(false) @map("ai_scoring_enabled")
+  aiCoachingEnabled     Boolean  @default(false) @map("ai_coaching_enabled")
+  minAnnotations        Int?     @map("min_annotations") // optional minimum
+  annotationLayer       String   @default("public") @map("annotation_layer") @db.VarChar(50) // default layer
+  groupSetId            String?  @map("group_set_id") @db.Uuid // if group assignment
+  settings              Json     @default("{}") @db.JsonB
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  course   Course   @relation(fields: [courseId], references: [id])
+  document Document @relation(fields: [documentId], references: [id])
+
+  annotations Annotation[]
+  grades      Grade[]
+
+  @@map("assignments")
+}
+
+/// Annotations (the core entity)
+model Annotation {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  documentId      String    @map("document_id") @db.Uuid
+  assignmentId    String?   @map("assignment_id") @db.Uuid
+  authorId        String    @map("author_id") @db.Uuid
+  parentId        String?   @map("parent_id") @db.Uuid // for threaded replies
+  layer           String    @default("public") @db.VarChar(50) // 'public', 'private', 'instructor', 'group'
+  groupId         String?   @map("group_id") @db.Uuid // if group layer
+
+  // Anchor data (where in the document)
+  anchorType      String    @map("anchor_type") @db.VarChar(50) // 'text', 'area', 'page', 'timestamp'
+  anchorData      Json      @map("anchor_data") @db.JsonB
+  // For text: { "startOffset": 100, "endOffset": 150, "quote": "selected text", "context": {...} }
+  // For area: { "page": 1, "x": 10, "y": 20, "width": 100, "height": 50 }
+  // For timestamp: { "startTime": 30.5, "endTime": 45.0 }
+  // For page: { "page": 3 }
+
+  // Content
+  body            String    @db.Text // rich text (HTML sanitized)
+  bodyPlain       String?   @map("body_plain") @db.Text // plain text version for search/AI
+  mediaUrl        String?   @map("media_url") @db.Text // S3 URL if multimedia annotation
+  mediaType       String?   @map("media_type") @db.VarChar(50) // 'audio', 'video' if multimedia
+  mediaDurationSeconds Int? @map("media_duration_seconds")
+
+  // Metadata
+  highlightColor  String    @default("#FFEB3B") @map("highlight_color") @db.VarChar(20)
+  isResolved      Boolean   @default(false) @map("is_resolved")
+  resolvedBy      String?   @map("resolved_by") @db.Uuid
+  resolvedAt      DateTime? @map("resolved_at") @db.Timestamptz
+  wordCount       Int?      @map("word_count")
+  aiQualityScore  Decimal?  @map("ai_quality_score") @db.Decimal(3, 2) // 0.00 to 1.00
+
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz // soft delete
+
+  document   Document    @relation(fields: [documentId], references: [id])
+  assignment Assignment? @relation(fields: [assignmentId], references: [id])
+  author     User        @relation("AnnotationAuthor", fields: [authorId], references: [id])
+  parent     Annotation? @relation("AnnotationThread", fields: [parentId], references: [id])
+  resolver   User?       @relation("AnnotationResolver", fields: [resolvedBy], references: [id])
+
+  replies       Annotation[]        @relation("AnnotationThread")
+  mentions      AnnotationMention[]
+  notifications Notification[]
+
+  @@index([documentId], map: "idx_annotations_document")
+  @@index([assignmentId], map: "idx_annotations_assignment")
+  @@index([authorId], map: "idx_annotations_author")
+  @@index([parentId], map: "idx_annotations_parent")
+  @@index([createdAt], map: "idx_annotations_created")
+  @@map("annotations")
+}
+
+/// Annotation Tags (@mentions)
+model AnnotationMention {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  annotationId    String   @map("annotation_id") @db.Uuid
+  mentionedUserId String   @map("mentioned_user_id") @db.Uuid
+  notified        Boolean  @default(false)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  annotation    Annotation @relation(fields: [annotationId], references: [id], onDelete: Cascade)
+  mentionedUser User       @relation(fields: [mentionedUserId], references: [id])
+
+  @@map("annotation_mentions")
+}
+
+/// Grades (synced to Canvas via AGS)
+model Grade {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignmentId     String    @map("assignment_id") @db.Uuid
+  studentId        String    @map("student_id") @db.Uuid
+  score            Decimal?  @db.Decimal(10, 2)
+  maxScore         Decimal?  @map("max_score") @db.Decimal(10, 2)
+  gradedBy         String?   @map("graded_by") @db.Uuid // null if AI auto-graded
+  gradingMethod    String?   @map("grading_method") @db.VarChar(50) // 'manual', 'ai_suggested', 'ai_auto'
+  aiScoreBreakdown Json?     @map("ai_score_breakdown") @db.JsonB // { "quantity": 0.8, "quality": 0.7, ... }
+  canvasSynced     Boolean   @default(false) @map("canvas_synced")
+  canvasSyncedAt   DateTime? @map("canvas_synced_at") @db.Timestamptz
+  feedback         String?   @db.Text
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id])
+  student    User       @relation("GradeStudent", fields: [studentId], references: [id])
+  grader     User?      @relation("GradeGrader", fields: [gradedBy], references: [id])
+
+  @@unique([assignmentId, studentId])
+  @@index([assignmentId], map: "idx_grades_assignment")
+  @@index([studentId], map: "idx_grades_student")
+  @@map("grades")
+}
+
+/// Notifications
+model Notification {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  type         String   @db.VarChar(50) // 'reply', 'mention', 'grade', 'feedback', 'resolved'
+  annotationId String?  @map("annotation_id") @db.Uuid
+  message      String   @db.Text
+  read         Boolean  @default(false)
+  emailed      Boolean  @default(false)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user       User        @relation(fields: [userId], references: [id])
+  annotation Annotation? @relation(fields: [annotationId], references: [id])
+
+  @@index([userId, read], map: "idx_notifications_user")
+  @@map("notifications")
+}
+
+/// Audit Log
+model AuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  action       String   @db.VarChar(100) // 'annotation.create', 'grade.update', 'user.login', etc.
+  resourceType String?  @map("resource_type") @db.VarChar(50) // 'annotation', 'assignment', 'grade', 'user'
+  resourceId   String?  @map("resource_id") @db.Uuid
+  ipAddress    String?  @map("ip_address") @db.Inet
+  userAgent    String?  @map("user_agent") @db.Text
+  metadata     Json     @default("{}") @db.JsonB
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt], map: "idx_audit_logs_user")
+  @@index([resourceType, resourceId], map: "idx_audit_logs_resource")
+  @@map("audit_logs")
+}

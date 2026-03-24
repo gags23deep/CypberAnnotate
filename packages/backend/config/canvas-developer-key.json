@@ -1,0 +1,39 @@
+{
+  "title": "CyberAnnotate",
+  "description": "Social Annotation Platform",
+  "oidc_initiation_url": "https://app.cyberannotate.com/lti/launch",
+  "target_link_uri": "https://app.cyberannotate.com/lti/callback",
+  "scopes": [
+    "https://purl.imsglobal.org/spec/lti-ags/scope/lineitem",
+    "https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly",
+    "https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly",
+    "https://purl.imsglobal.org/spec/lti-ags/scope/score",
+    "https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly"
+  ],
+  "extensions": [
+    {
+      "platform": "canvas.instructure.com",
+      "settings": {
+        "placements": [
+          {
+            "placement": "assignment_selection",
+            "message_type": "LtiDeepLinkingRequest",
+            "target_link_uri": "https://app.cyberannotate.com/lti/deep-linking"
+          },
+          {
+            "placement": "course_navigation",
+            "message_type": "LtiResourceLinkRequest",
+            "target_link_uri": "https://app.cyberannotate.com/lti/callback",
+            "default": "disabled"
+          }
+        ]
+      }
+    }
+  ],
+  "public_jwk_url": "https://app.cyberannotate.com/.well-known/jwks.json",
+  "custom_fields": {
+    "canvas_course_id": "$Canvas.course.id",
+    "canvas_user_id": "$Canvas.user.id",
+    "canvas_user_login_id": "$Canvas.user.loginId"
+  }
+}
